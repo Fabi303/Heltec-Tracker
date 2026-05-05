@@ -1,0 +1,21 @@
+dependencies:
+  idf:
+    source:
+      type: idf
+    version: 5.4.2
+  jgromes/radiolib:
+    component_hash: 3baedfa4c97b2f9d97c8066f587ff425585f670bb22e8f039202a23924e94de7
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.1'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 7.6.0
+direct_dependencies:
+- idf
+- jgromes/radiolib
+manifest_hash: 943d6432dc1938c014e141f25af311b55414d8cc2e528083ca4cc9734c890544
+target: esp32s3
+version: 2.0.0

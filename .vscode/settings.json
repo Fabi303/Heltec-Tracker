@@ -1,0 +1,11 @@
+{
+    "cmake.autoSelectActiveFolder": false,
+    "cmake.configureOnOpen": false,
+    "[cpp]": {
+        "editor.defaultFormatter": "ms-vscode.cpp-tools"
+    },
+    "C_Cpp.intelliSenseEngine": "tag-parser",
+    "idf.currentSetup": "c:\\Espressif\\5.4.2\\esp-idf",
+    "idf.flashType": "UART",
+    "idf.portWin": "COM3"
+}
