@@ -224,17 +224,16 @@ extern "C" void lorawan_join(void) {
         TTN_APP_KEY_12, TTN_APP_KEY_13, TTN_APP_KEY_14, TTN_APP_KEY_15,
     };
 
-    // Restore persisted nonces + session before beginOTAA so RadioLib sees the
-    // correct devNonce counter and can attempt session restoration.
-    nvm_load_nonces();
-    nvm_load_session();
-
     // LoRaWAN 1.0.x OTAA: nwkKey == appKey
     int16_t state = node.beginOTAA(joinEUI, devEUI, appKey, appKey);
     if (state != RADIOLIB_ERR_NONE) {
         ESP_LOGE(TAG, "node.beginOTAA() failed: %d", state);
         return;
     }
+
+    // beginOTAA() clears all buffers internally, so restore AFTER it.
+    nvm_load_nonces();
+    nvm_load_session();
 
     state = node.activateOTAA();
     if (state != RADIOLIB_LORAWAN_NEW_SESSION && state != RADIOLIB_LORAWAN_SESSION_RESTORED) {
