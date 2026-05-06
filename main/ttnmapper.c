@@ -32,13 +32,13 @@ void ttnmapper_encode_payload(gps_data_t *gps_data, uint8_t *payload, uint16_t *
     uint32_t hdop_raw = (uint32_t)(gps_data->accuracy * 10.0f + 0.5f);
     payload[8] = hdop_raw > 255 ? 255 : (uint8_t)hdop_raw;
 
-    payload[9] = gps_data->num_satellites;
+    payload[9] = gps_data->sats_in_use;
 
     *length = 10;
 
     ESP_LOGI(TAG, "Payload: lat=%.6f lon=%.6f alt=%.1f hdop=%.1f sats=%d",
              gps_data->latitude, gps_data->longitude, gps_data->altitude,
-             gps_data->accuracy, gps_data->num_satellites);
+             gps_data->accuracy, gps_data->sats_in_use);
 }
 
 void ttnmapper_payload_struct(gps_data_t *gps_data, ttnmapper_payload_t *payload) {
@@ -48,5 +48,5 @@ void ttnmapper_payload_struct(gps_data_t *gps_data, ttnmapper_payload_t *payload
     payload->longitude = (uint32_t)((gps_data->longitude + 180.0f) / 360.0f * 16777215.0f + 0.5f);
     payload->altitude  = (int16_t)gps_data->altitude;
     payload->accuracy  = (uint8_t)(gps_data->accuracy * 10.0f + 0.5f);
-    payload->satellites = gps_data->num_satellites;
+    payload->satellites = gps_data->sats_in_use;
 }

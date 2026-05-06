@@ -2,6 +2,7 @@
 #include <LovyanGFX.hpp>
 #include "display.h"
 #include "app_config.h"
+#include <stdio.h>
 
 // ---- LovyanGFX panel config for Heltec Wireless Tracker V1.2 ST7735S ---------
 class LGFX : public lgfx::LGFX_Device {
@@ -61,7 +62,7 @@ static LGFX lcd;
 
 extern "C" void display_init(void) {
     lcd.init();
-    lcd.setBrightness(160);      // ~63% — adjust 0-255 to taste
+    lcd.setBrightness(160);
     lcd.setRotation(1);          // landscape: 160 wide x 80 tall
     lcd.fillScreen(TFT_BLACK);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -70,33 +71,75 @@ extern "C" void display_init(void) {
     lcd.print("Initializing...");
 }
 
-// Landscape 160x80, font 1 = 6x8 px → 26 chars wide, 10 lines tall
+// Landscape 160x80, font 1 = 6x8 px → 26 chars wide, 10 lines tall.
+// The satellite line is colored green (fix) or red (no fix) — no separate header needed.
+// Each printf must produce exactly 26 chars to avoid wrapping onto the next line.
+//
+// Fix layout  (lines 0-7):
+//   0  Lat:  XX.XXXXXW             (26)
+//   1  Lon: XXX.XXXXXW             (26)
+//   2  Alt: XXXXXX m               (26, snprintf+%-26s)
+//   3  GP:NN GL:NN GA:NN GB:NN     (26, in-view per constellation)
+//   4  Use:NN Vis:NN HDOP:XX.X     (26, GREEN)
+//   5  UTC: HH:MM:SS               (26)
+//   6  LoRa: JOINED  TX:NNNNNNNNN  (26)
+//   7  Bat: X.XXV  NNN%            (26)
+//
+// No-fix layout (lines 0-7):
+//   0-2  (blank — clears previous fix data)
+//   3  GP:NN GL:NN GA:NN GB:NN     (26, in-view per constellation)
+//   4  Vis:NN  No fix              (26, RED)
+//   5  UTC: HH:MM:SS               (26)
+//   6  LoRa: ...
+//   7  Bat: ...
+
 extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_count, float vbat) {
     lcd.setCursor(0, 0);
     lcd.setTextSize(1);
+    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
 
     if (gps->has_fix) {
-        lcd.setTextColor(TFT_GREEN, TFT_BLACK);
-        lcd.printf("%-26s\n", "      GPS FIX");
-        lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+        // Line 0: latitude   "Lat: " (5) + %-21.5f (21) = 26
         lcd.printf("Lat: %-21.5f\n", gps->latitude);
+        // Line 1: longitude  "Lon: " (5) + %-21.5f (21) = 26
         lcd.printf("Lon: %-21.5f\n", gps->longitude);
-        lcd.printf("Alt: %-18.0f m\n", gps->altitude);
-        lcd.printf("Sats: %-3d  HDOP: %-10.1f\n", gps->num_satellites, gps->accuracy);
-        lcd.printf("UTC:  %02d:%02d:%02d          \n", gps->hour, gps->minute, gps->second);
-    } else {
-        lcd.setTextColor(TFT_RED, TFT_BLACK);
-        lcd.printf("%-26s\n", "       NO FIX");
+        // Line 2: altitude — "m" right after value, rest padded to 26
+        char alt_buf[27];
+        snprintf(alt_buf, sizeof(alt_buf), "Alt: %.0f m", gps->altitude);
+        lcd.printf("%-26s\n", alt_buf);
+        // Line 3: in-view per constellation
+        // "GP:NN GL:NN GA:NN GB:NN   " = (3+2)+(4+2)+(4+2)+(4+2)+3 = 26
+        lcd.printf("GP:%-2d GL:%-2d GA:%-2d GB:%-2d   \n",
+                   gps->view_gp, gps->view_gl, gps->view_ga, gps->view_gb);
+        // Line 4: satellite totals — green = fix
+        // "Use:NN Vis:NN HDOP:XX.X  " = (4+2)+(5+2)+(6+4)+3 ... verify below
+        // "Use:"(4) + %-2d(2) + " Vis:"(5) + %-2d(2) + " HDOP:"(6) + %-5.1f(5) + "  "(2) = 26
+        lcd.setTextColor(TFT_GREEN, TFT_BLACK);
+        lcd.printf("Use:%-2d Vis:%-2d HDOP:%-5.1f  \n",
+                   gps->sats_in_use, gps->sats_in_view, gps->accuracy);
         lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-        lcd.printf("Sats: %-20d\n", gps->num_satellites);
+        // Line 5: UTC   "UTC: "(5) + "HH:MM:SS"(8) + 13 spaces = 26
+        lcd.printf("UTC: %02d:%02d:%02d             \n",
+                   gps->hour, gps->minute, gps->second);
+    } else {
+        // Lines 0-2: blank to clear any previous fix data
         lcd.printf("%-26s\n", "");
         lcd.printf("%-26s\n", "");
         lcd.printf("%-26s\n", "");
-        lcd.printf("%-26s\n", "");
-        lcd.printf("%-26s\n", "");
+        // Line 3: in-view per constellation (same format as fix)
+        lcd.printf("GP:%-2d GL:%-2d GA:%-2d GB:%-2d   \n",
+                   gps->view_gp, gps->view_gl, gps->view_ga, gps->view_gb);
+        // Line 4: total in view — red = no fix
+        lcd.setTextColor(TFT_RED, TFT_BLACK);
+        lcd.printf("Vis:%-2d  No fix            \n", gps->sats_in_view);
+        lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+        // Line 5: UTC (time is available from GGA even without fix)
+        lcd.printf("UTC: %02d:%02d:%02d             \n",
+                   gps->hour, gps->minute, gps->second);
     }
 
-    // LoRaWAN status
+    // Line 6: LoRaWAN status
+    // "LoRa: JOINED  TX:"(17) + %-9lu(9) = 26
     if (joined) {
         lcd.setTextColor(TFT_GREEN, TFT_BLACK);
         lcd.printf("LoRa: JOINED  TX:%-9lu\n", tx_count);
@@ -104,8 +147,9 @@ extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_c
         lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
         lcd.printf("%-26s\n", "LoRa: JOINING...");
     }
+    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
 
-    // Battery
+    // Line 7: battery
     uint8_t pct = 0;
     if (vbat >= 4.2f)       pct = 100;
     else if (vbat <= 3.3f)  pct = 0;
@@ -113,6 +157,5 @@ extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_c
 
     lcd.setTextColor(vbat >= 3.6f ? TFT_GREEN : TFT_RED, TFT_BLACK);
     lcd.printf("Bat: %.2fV  %3d%%        \n", vbat, pct);
-
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
 }

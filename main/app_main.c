@@ -66,16 +66,18 @@ void gps_task(void *param) {
     display_init();
 
     while (1) {
-        if (gps_read(&current_gps_data)) {
-            ESP_LOGI(TAG, "GPS Fix: Lat=%.6f, Lon=%.6f, Alt=%.1f, Sats=%d",
+        gps_read(&current_gps_data);
+        if (current_gps_data.has_fix) {
+            ESP_LOGI(TAG, "GPS Fix: Lat=%.6f, Lon=%.6f, Alt=%.1f, Use=%d Vis=%d",
                      current_gps_data.latitude,
                      current_gps_data.longitude,
                      current_gps_data.altitude,
-                     current_gps_data.num_satellites);
+                     current_gps_data.sats_in_use,
+                     current_gps_data.sats_in_view);
             gps_ready = true;
             led_blink(1, 200);
         } else {
-            ESP_LOGI(TAG, "GPS no Fix: Sats=%d", current_gps_data.num_satellites);
+            ESP_LOGI(TAG, "GPS no Fix: Vis=%d", current_gps_data.sats_in_view);
             gps_ready = false;
             led_blink(2, 200);
         }
