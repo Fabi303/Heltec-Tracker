@@ -10,6 +10,9 @@ typedef struct {
     float altitude;
     float accuracy;
     uint8_t num_satellites;
+    uint8_t hour;
+    uint8_t minute;
+    uint8_t second;
     bool has_fix;
 } gps_data_t;
 

@@ -21,6 +21,20 @@
 #define GPS_UART_NUM        UART_NUM_1
 #define GPS_UART_SPEED      115200
 
+// Battery ADC
+#define VBAT_PIN            GPIO_NUM_1   // ADC1_CH0
+#define VBAT_EN_PIN         GPIO_NUM_2   // HIGH = connect voltage divider
+
+// Display (ST7735S, SPI3)
+#define TFT_MOSI_PIN        42
+#define TFT_SCLK_PIN        41
+#define TFT_DC_PIN          40
+#define TFT_RST_PIN         39
+#define TFT_CS_PIN          38
+#define TFT_BL_PIN          21
+#define TFT_WIDTH           80
+#define TFT_HEIGHT          160
+
 // LED Status
 #define STATUS_LED_PIN      18
 

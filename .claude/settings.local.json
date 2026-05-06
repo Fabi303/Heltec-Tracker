@@ -6,7 +6,8 @@
       "WebFetch(domain:wiki.heltec.org)",
       "WebFetch(domain:docs.zephyrproject.org)",
       "WebFetch(domain:docs.heltec.cn)",
-      "Bash(idf.py add-dependency *)"
+      "Bash(idf.py add-dependency *)",
+      "Bash(git clone *)"
     ]
   }
 }

@@ -129,7 +129,8 @@ private:
 static EspHal hal(LORA_CLK_PIN, LORA_MISO_PIN, LORA_MOSI_PIN);
 static SX1262 radio = new Module(&hal, LORA_NSS_PIN, LORA_DIO1_PIN, LORA_RST_PIN, LORA_DIO0_PIN);
 static LoRaWANNode node(&radio, &EU868);
-static bool joined_flag = false;
+static bool     joined_flag = false;
+static uint32_t tx_count    = 0;
 
 // ---- NVS persistence ---------------------------------------------------------
 #define NVS_NAMESPACE "lorawan"
@@ -254,6 +255,10 @@ extern "C" bool lorawan_is_joined(void) {
     return joined_flag;
 }
 
+extern "C" uint32_t lorawan_get_tx_count(void) {
+    return tx_count;
+}
+
 extern "C" void lorawan_send_position(gps_data_t *gps_data) {
     if (!gps_data || !joined_flag) return;
 
@@ -265,8 +270,8 @@ extern "C" void lorawan_send_position(gps_data_t *gps_data) {
     // Returns >= 0 on success (positive = downlink bytes received).
     int16_t state = node.sendReceive(payload, len, TTNMAPPER_PORT);
     if (state >= RADIOLIB_ERR_NONE) {
-        ESP_LOGI(TAG, "Uplink sent: port=%d len=%d", TTNMAPPER_PORT, len);
-        // Save session after each uplink to persist the updated frame counters.
+        tx_count++;
+        ESP_LOGI(TAG, "Uplink sent: port=%d len=%d tx=%lu", TTNMAPPER_PORT, len, tx_count);
         nvm_save_session();
     } else {
         ESP_LOGE(TAG, "sendReceive failed: %d", state);

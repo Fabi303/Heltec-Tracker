@@ -4,10 +4,13 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <driver/gpio.h>
+#include <driver/ledc.h>
 #include "app_config.h"
 #include "lorawan.h"
 #include "gps.h"
 #include "ttnmapper.h"
+#include "display.h"
+#include "battery.h"
 
 static const char *TAG = "TTNMAPPER";
 
@@ -19,11 +22,39 @@ static TaskHandle_t lorawan_task_handle = NULL;
 static gps_data_t current_gps_data = {0};
 static bool gps_ready = false;
 
+#define LED_BRIGHTNESS  12   // 0-255, ~5% — adjust to taste
+
+static void led_init(void) {
+    ledc_timer_config_t t = {
+        .speed_mode      = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = LEDC_TIMER_8_BIT,
+        .timer_num       = LEDC_TIMER_0,
+        .freq_hz         = 5000,
+        .clk_cfg         = LEDC_AUTO_CLK,
+    };
+    ledc_timer_config(&t);
+
+    ledc_channel_config_t ch = {
+        .gpio_num   = STATUS_LED_PIN,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel    = LEDC_CHANNEL_0,
+        .timer_sel  = LEDC_TIMER_0,
+        .duty       = 0,
+        .hpoint     = 0,
+    };
+    ledc_channel_config(&ch);
+}
+
+static void led_set(bool on) {
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, on ? LED_BRIGHTNESS : 0);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+
 void led_blink(int count, int delay_ms) {
     for (int i = 0; i < count; i++) {
-        gpio_set_level(STATUS_LED_PIN, 1);
+        led_set(true);
         vTaskDelay(pdMS_TO_TICKS(delay_ms / 2));
-        gpio_set_level(STATUS_LED_PIN, 0);
+        led_set(false);
         vTaskDelay(pdMS_TO_TICKS(delay_ms / 2));
     }
 }
@@ -31,7 +62,9 @@ void led_blink(int count, int delay_ms) {
 void gps_task(void *param) {
     ESP_LOGI(TAG, "Starting GPS task");
     gps_init();
-    
+    battery_init();
+    display_init();
+
     while (1) {
         if (gps_read(&current_gps_data)) {
             ESP_LOGI(TAG, "GPS Fix: Lat=%.6f, Lon=%.6f, Alt=%.1f, Sats=%d",
@@ -40,14 +73,14 @@ void gps_task(void *param) {
                      current_gps_data.altitude,
                      current_gps_data.num_satellites);
             gps_ready = true;
-            led_blink(1, 200);  // Single blink for GPS fix
+            led_blink(1, 200);
+        } else {
+            ESP_LOGI(TAG, "GPS no Fix: Sats=%d", current_gps_data.num_satellites);
+            gps_ready = false;
+            led_blink(2, 200);
         }
-        else{
-            ESP_LOGI(TAG, "GPS no Fix: Sats=%d",
-                     current_gps_data.num_satellites);
-                     gps_ready = false;
-            led_blink(2,200);
-        }
+        display_update(&current_gps_data, lorawan_is_joined(), lorawan_get_tx_count(),
+                       battery_read_voltage());
         vTaskDelay(pdMS_TO_TICKS(GPS_UPDATE_INTERVAL * 1000));
     }
 }
@@ -100,16 +133,7 @@ void app_main(void) {
     ESP_LOGI(TAG, "=== Heltec Wireless Tracker TTNMapper Node ===");
     ESP_LOGI(TAG, "IDF Version: %s", esp_get_idf_version());
     
-    // Initialize GPIO for status LED
-    gpio_config_t gpio_conf = {
-        .pin_bit_mask = (1ULL << STATUS_LED_PIN),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE
-    };
-    gpio_config(&gpio_conf);
-    gpio_set_level(STATUS_LED_PIN, 0);
+    led_init();
     
     // Create GPS task
     xTaskCreatePinnedToCore(

@@ -43,6 +43,14 @@ static bool parse_gprmc(char *sentence, gps_data_t *data) {
     
     if (field_count < 9) return false;
     
+    // Field 1: UTC time (HHMMSS.SS)
+    if (fields[0] && strlen(fields[0]) >= 6) {
+        int t = atoi(fields[0]);
+        data->hour   = t / 10000;
+        data->minute = (t / 100) % 100;
+        data->second = t % 100;
+    }
+
     // Field 2: Status (A = valid, V = void)
     if (*fields[1] != 'A') {
         ESP_LOGD(TAG, "GPRMC: Invalid fix");
@@ -104,6 +112,14 @@ static bool parse_gpgga(char *sentence, gps_data_t *data) {
     }
     
     if (field_count < 9) return false;
+
+    // Field 1: UTC time (HHMMSS.SS)
+    if (fields[0] && strlen(fields[0]) >= 6) {
+        int t = atoi(fields[0]);
+        data->hour   = t / 10000;
+        data->minute = (t / 100) % 100;
+        data->second = t % 100;
+    }
 
     // Field 6: Fix quality (0=invalid, 1=GPS, 2=DGPS)
     if (atoi(fields[5]) < 1) return false;
