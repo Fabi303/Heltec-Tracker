@@ -1,10 +1,43 @@
 #include "ttnmapper.h"
+#include "app_config.h"
 #include <string.h>
 #include <esp_log.h>
 #include <math.h>
 #include <inttypes.h>
 
 static const char *TAG = "TTNMAPPER";
+
+static float last_sent_lat = 0.0f;
+static float last_sent_lon = 0.0f;
+static bool  has_last_sent = false;
+
+static float distance_m(float lat1, float lon1, float lat2, float lon2) {
+    float dlat = (lat2 - lat1) * 111320.0f;
+    float dlon = (lon2 - lon1) * 111320.0f * cosf(lat1 * (float)M_PI / 180.0f);
+    return sqrtf(dlat * dlat + dlon * dlon);
+}
+
+bool ttnmapper_should_send(const gps_data_t *gps) {
+    if (!gps) return false;
+    if (gps->accuracy > TTNMAPPER_MIN_HDOP) {
+        ESP_LOGI(TAG, "Skip TX: HDOP %.1f > %.1f", gps->accuracy, TTNMAPPER_MIN_HDOP);
+        return false;
+    }
+    if (!has_last_sent) return true;
+    float dist = distance_m(last_sent_lat, last_sent_lon, gps->latitude, gps->longitude);
+    if (dist < TTNMAPPER_MIN_DIST_M) {
+        ESP_LOGI(TAG, "Skip TX: moved only %.1f m (min %.0f m)", dist, TTNMAPPER_MIN_DIST_M);
+        return false;
+    }
+    return true;
+}
+
+void ttnmapper_record_sent(const gps_data_t *gps) {
+    if (!gps) return;
+    last_sent_lat = gps->latitude;
+    last_sent_lon = gps->longitude;
+    has_last_sent = true;
+}
 
 // Decoder contract (JS):
 //   lat_enc = bytes[0..2] as uint24 big-endian → (lat_enc / 16777215.0 * 180) - 90

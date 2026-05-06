@@ -116,9 +116,11 @@ void lorawan_task(void *param) {
     // Main transmission loop
     uint32_t tx_counter = 0;
     while (1) {
-        if (lorawan_is_joined() && gps_ready && current_gps_data.has_fix) {
+        if (lorawan_is_joined() && gps_ready && current_gps_data.has_fix
+                && ttnmapper_should_send(&current_gps_data)) {
             ESP_LOGI(TAG, "Sending position data (TX #%lu)", tx_counter++);
             lorawan_send_position(&current_gps_data);
+            ttnmapper_record_sent(&current_gps_data);
             led_blink(2, 150);  // Double blink for transmission
         }
         

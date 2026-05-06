@@ -90,8 +90,11 @@
 
 // ===== TTNMapper Configuration =====
 #define TTNMAPPER_PORT      10  // MQTT/HTTP port for TTNMapper
-#define GPS_UPDATE_INTERVAL 2  // Seconds between GPS updates
-#define LORA_SEND_INTERVAL  120 // Seconds between LoRa transmissions
+#define GPS_UPDATE_INTERVAL   2     // Seconds between GPS updates
+#define LORA_SEND_INTERVAL    30    // Seconds between LoRa transmissions
+
+#define TTNMAPPER_MIN_HDOP    2.5f  // Only send if HDOP is at or below this value
+#define TTNMAPPER_MIN_DIST_M  50.0f // Only send if moved at least this many metres since last TX
 
 // ===== Debug Configuration =====
 #define LOG_LEVEL_APP       ESP_LOG_DEBUG

@@ -17,4 +17,9 @@ typedef struct {
 void ttnmapper_encode_payload(gps_data_t *gps_data, uint8_t *payload, uint16_t *length);
 void ttnmapper_payload_struct(gps_data_t *gps_data, ttnmapper_payload_t *payload);
 
+// Returns true if the fix meets HDOP and minimum-distance thresholds for transmission.
+// Call ttnmapper_record_sent() after a successful send to update the reference position.
+bool ttnmapper_should_send(const gps_data_t *gps);
+void ttnmapper_record_sent(const gps_data_t *gps);
+
 #endif // TTNMAPPER_H
