@@ -81,19 +81,20 @@ extern "C" void display_init(void) {
 //   2  Alt: XXXXXX m               (26, snprintf+%-26s)
 //   3  GP:NN GL:NN GA:NN GB:NN     (26, in-view per constellation)
 //   4  Use:NN Vis:NN HDOP:XX.X     (26, GREEN)
-//   5  UTC: HH:MM:SS               (26)
-//   6  LoRa: JOINED  TX:NNNNNNNNN  (26)
+//   5  UTC:HH:MM:SS TX: NNs        (26, countdown to next TX attempt)
+//   6  LoRa: JOINED  TX:NNNNNNNNN  (26, green=sent red=skipped)
 //   7  Bat: X.XXV  NNN%            (26)
 //
 // No-fix layout (lines 0-7):
 //   0-2  (blank — clears previous fix data)
 //   3  GP:NN GL:NN GA:NN GB:NN     (26, in-view per constellation)
 //   4  Vis:NN  No fix              (26, RED)
-//   5  UTC: HH:MM:SS               (26)
+//   5  UTC:HH:MM:SS TX: NNs        (26)
 //   6  LoRa: ...
 //   7  Bat: ...
 
-extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_count, float vbat) {
+extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_count, float vbat,
+                               uint32_t tx_countdown_s, bool last_tx_sent) {
     lcd.setCursor(0, 0);
     lcd.setTextSize(1);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -118,9 +119,9 @@ extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_c
         lcd.printf("Use:%-2d Vis:%-2d HDOP:%-5.1f  \n",
                    gps->sats_in_use, gps->sats_in_view, gps->accuracy);
         lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-        // Line 5: UTC   "UTC: "(5) + "HH:MM:SS"(8) + 13 spaces = 26
-        lcd.printf("UTC: %02d:%02d:%02d             \n",
-                   gps->hour, gps->minute, gps->second);
+        // Line 5: UTC + TX countdown  "UTC:"(4)+"HH:MM:SS"(8)+" TX:"(4)+"%3u"(3)+"s"(1)+6sp = 26
+        lcd.printf("UTC:%02d:%02d:%02d TX:%3us      \n",
+                   gps->hour, gps->minute, gps->second, (unsigned int)tx_countdown_s);
     } else {
         // Lines 0-2: blank to clear any previous fix data
         lcd.printf("%-26s\n", "");
@@ -133,16 +134,17 @@ extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_c
         lcd.setTextColor(TFT_RED, TFT_BLACK);
         lcd.printf("Vis:%-2d  No fix            \n", gps->sats_in_view);
         lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-        // Line 5: UTC (time is available from GGA even without fix)
-        lcd.printf("UTC: %02d:%02d:%02d             \n",
-                   gps->hour, gps->minute, gps->second);
+        // Line 5: UTC + TX countdown (same format as fix branch)
+        lcd.printf("UTC:%02d:%02d:%02d TX:%3us      \n",
+                   gps->hour, gps->minute, gps->second, (unsigned int)tx_countdown_s);
     }
 
-    // Line 6: LoRaWAN status
-    // "LoRa: JOINED  TX:"(17) + %-9lu(9) = 26
+    // Line 6: "LoRa: JOINED  "(14) green/yellow by join, "TX:%-9lu"(12) green/red by last TX
     if (joined) {
         lcd.setTextColor(TFT_GREEN, TFT_BLACK);
-        lcd.printf("LoRa: JOINED  TX:%-9lu\n", tx_count);
+        lcd.printf("LoRa: JOINED  ");
+        lcd.setTextColor(last_tx_sent ? TFT_GREEN : TFT_RED, TFT_BLACK);
+        lcd.printf("TX:%-9lu\n", tx_count);
     } else {
         lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
         lcd.printf("%-26s\n", "LoRa: JOINING...");

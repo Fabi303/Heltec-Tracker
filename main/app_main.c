@@ -22,6 +22,10 @@ static TaskHandle_t lorawan_task_handle = NULL;
 static gps_data_t current_gps_data = {0};
 static bool gps_ready = false;
 
+// Shared TX state (written by lorawan_task, read by gps_task)
+static volatile TickType_t next_tx_at_tick = 0;
+static volatile bool last_tx_was_sent = false;
+
 #define LED_BRIGHTNESS  12   // 0-255, ~5% — adjust to taste
 
 static void led_init(void) {
@@ -81,8 +85,11 @@ void gps_task(void *param) {
             gps_ready = false;
             led_blink(2, 200);
         }
+        TickType_t now  = xTaskGetTickCount();
+        TickType_t next = next_tx_at_tick;
+        uint32_t countdown = (next > now) ? (uint32_t)((next - now) / pdMS_TO_TICKS(1000)) : 0;
         display_update(&current_gps_data, lorawan_is_joined(), lorawan_get_tx_count(),
-                       battery_read_voltage());
+                       battery_read_voltage(), countdown, (bool)last_tx_was_sent);
         vTaskDelay(pdMS_TO_TICKS(GPS_UPDATE_INTERVAL * 1000));
     }
 }
@@ -116,17 +123,21 @@ void lorawan_task(void *param) {
     // Main transmission loop
     uint32_t tx_counter = 0;
     while (1) {
+        bool sent = false;
         if (lorawan_is_joined() && gps_ready && current_gps_data.has_fix
                 && ttnmapper_should_send(&current_gps_data)) {
             ESP_LOGI(TAG, "Sending position data (TX #%lu)", tx_counter++);
             lorawan_send_position(&current_gps_data);
             ttnmapper_record_sent(&current_gps_data);
             led_blink(2, 150);  // Double blink for transmission
+            sent = true;
         }
-        
+        last_tx_was_sent = sent;
+
         // Process LoRa events
         lorawan_process();
-        
+
+        next_tx_at_tick = xTaskGetTickCount() + pdMS_TO_TICKS(LORA_SEND_INTERVAL * 1000);
         vTaskDelay(pdMS_TO_TICKS(LORA_SEND_INTERVAL * 1000));
     }
 }
