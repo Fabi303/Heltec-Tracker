@@ -24,6 +24,9 @@
 // Battery ADC
 #define VBAT_PIN            GPIO_NUM_1   // ADC1_CH0
 #define VBAT_EN_PIN         GPIO_NUM_2   // HIGH = connect voltage divider
+// Multiply (raw/4095 * 3.3) by this to get battery voltage.
+// Adjust until displayed voltage matches a known reference (e.g. multimeter).
+#define VBAT_CALIBRATION_FACTOR  5.19f
 
 // Display (ST7735S, SPI3)
 #define TFT_MOSI_PIN        42

@@ -33,6 +33,5 @@ float battery_read_voltage(void) {
     int raw = 0;
     adc_oneshot_read(adc_handle, ADC_CHANNEL_0, &raw);
     gpio_set_level(VBAT_EN_PIN, 0);
-    // 100Ω/390Ω divider, calibrated multiplier from reference design
-    return (raw / 4095.0f) * 3.3f * 5.05f;
+    return (raw / 4095.0f) * 3.3f * VBAT_CALIBRATION_FACTOR;
 }
