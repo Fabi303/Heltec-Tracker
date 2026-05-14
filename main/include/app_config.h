@@ -28,6 +28,11 @@
 // Adjust until displayed voltage matches a known reference (e.g. multimeter).
 #define VBAT_CALIBRATION_FACTOR  5.19f
 
+// Low-battery protection: shut down GPS and enter deep sleep below this voltage.
+// Wakeup after this interval to re-check (e.g. while charging).
+#define VBAT_LOW_THRESHOLD       3.25f       // Volts
+#define VBAT_WAKEUP_INTERVAL_S   (30 * 60)  // 30 minutes
+
 // Display (ST7735S, SPI3)
 #define TFT_MOSI_PIN        42
 #define TFT_SCLK_PIN        41

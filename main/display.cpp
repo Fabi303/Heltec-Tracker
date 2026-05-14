@@ -161,3 +161,21 @@ extern "C" void display_update(const gps_data_t *gps, bool joined, uint32_t tx_c
     lcd.printf("Bat: %.2fV  %3d%%        \n", vbat, pct);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
 }
+
+extern "C" void display_off(void) {
+    lcd.setBrightness(0);
+}
+
+extern "C" void display_show_low_battery(float vbat) {
+    lcd.fillScreen(TFT_BLACK);
+    lcd.setTextColor(TFT_RED, TFT_BLACK);
+    lcd.setCursor(4, 16);
+    lcd.setTextSize(2);
+    lcd.print("LOW BATTERY");
+    lcd.setTextSize(1);
+    lcd.setCursor(4, 44);
+    lcd.printf("%.2fV -- below %.2fV", vbat, VBAT_LOW_THRESHOLD);
+    lcd.setCursor(4, 60);
+    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    lcd.print("Sleeping 30 min...");
+}

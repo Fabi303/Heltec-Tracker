@@ -281,3 +281,10 @@ extern "C" void lorawan_send_position(gps_data_t *gps_data) {
 extern "C" void lorawan_process(void) {
     // sendReceive() handles TX + both RX windows synchronously
 }
+
+extern "C" void lorawan_sleep(void) {
+    // Cold sleep: no config retention, lowest power (~600 nA).
+    // Full reboot after deep sleep wakeup re-initializes the radio anyway.
+    radio.sleep(false);
+    ESP_LOGI(TAG, "SX1262 in cold sleep");
+}

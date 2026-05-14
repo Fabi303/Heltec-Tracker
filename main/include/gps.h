@@ -21,6 +21,8 @@ typedef struct {
     bool has_fix;
 } gps_data_t;
 
+void gps_power_on(void);
+void gps_power_off(void);
 void gps_init(void);
 bool gps_read(gps_data_t *data);
 void gps_deinit(void);

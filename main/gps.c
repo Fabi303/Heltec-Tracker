@@ -216,9 +216,7 @@ static void uart_event_task(void *pvParameters) {
     }
 }
 
-void gps_init(void) {
-    ESP_LOGI(TAG, "Initializing GPS (UART%d, %d baud)", GPS_UART_NUM, GPS_UART_SPEED);
-
+void gps_power_on(void) {
     gpio_config_t io_conf = {
         .pin_bit_mask = (1ULL << VGNSS_CTRL_PIN) | (1ULL << GPS_RESET_PIN),
         .mode = GPIO_MODE_OUTPUT,
@@ -233,6 +231,13 @@ void gps_init(void) {
     vTaskDelay(pdMS_TO_TICKS(100));
     gpio_set_level(GPS_RESET_PIN, 1);
     vTaskDelay(pdMS_TO_TICKS(500));
+    ESP_LOGI(TAG, "GPS powered on");
+}
+
+void gps_init(void) {
+    ESP_LOGI(TAG, "Initializing GPS (UART%d, %d baud)", GPS_UART_NUM, GPS_UART_SPEED);
+
+    gps_power_on();
 
     uart_config_t uart_config = {
         .baud_rate  = GPS_UART_SPEED,
@@ -268,6 +273,12 @@ bool gps_read(gps_data_t *data) {
     }
 
     return true;
+}
+
+void gps_power_off(void) {
+    uart_driver_delete(GPS_UART_NUM);
+    gpio_set_level(VGNSS_CTRL_PIN, 0);
+    ESP_LOGI(TAG, "GPS powered off");
 }
 
 void gps_deinit(void) {

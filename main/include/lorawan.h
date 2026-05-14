@@ -11,5 +11,6 @@ bool     lorawan_is_joined(void);
 uint32_t lorawan_get_tx_count(void);
 void     lorawan_send_position(gps_data_t *gps_data);
 void     lorawan_process(void);
+void     lorawan_sleep(void);
 
 #endif // LORAWAN_H

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <esp_log.h>
+#include <esp_sleep.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <driver/gpio.h>
@@ -65,8 +66,22 @@ void led_blink(int count, int delay_ms) {
 
 void gps_task(void *param) {
     ESP_LOGI(TAG, "Starting GPS task");
-    gps_init();
     battery_init();
+
+    float vbat_boot = battery_read_voltage();
+    if (vbat_boot < VBAT_LOW_THRESHOLD) {
+        ESP_LOGW(TAG, "Battery low at boot (%.2fV) — not starting", vbat_boot);
+        gps_power_on();
+        display_init();
+        display_show_low_battery(vbat_boot);
+        vTaskDelay(pdMS_TO_TICKS(3000));
+        display_off();
+        gps_power_off();
+        esp_sleep_enable_timer_wakeup((uint64_t)VBAT_WAKEUP_INTERVAL_S * 1000000ULL);
+        esp_deep_sleep_start();
+    }
+
+    gps_init();
     display_init();
 
     while (1) {
@@ -88,8 +103,21 @@ void gps_task(void *param) {
         TickType_t now  = xTaskGetTickCount();
         TickType_t next = next_tx_at_tick;
         uint32_t countdown = (next > now) ? (uint32_t)((next - now) / pdMS_TO_TICKS(1000)) : 0;
+
+        float vbat = battery_read_voltage();
+        if (vbat < VBAT_LOW_THRESHOLD) {
+            ESP_LOGW(TAG, "Battery low (%.2fV < %.2fV) — shutting down", vbat, VBAT_LOW_THRESHOLD);
+            display_show_low_battery(vbat);
+            vTaskDelay(pdMS_TO_TICKS(3000));
+            display_off();
+            lorawan_sleep();
+            gps_power_off();
+            esp_sleep_enable_timer_wakeup((uint64_t)VBAT_WAKEUP_INTERVAL_S * 1000000ULL);
+            esp_deep_sleep_start();
+        }
+
         display_update(&current_gps_data, lorawan_is_joined(), lorawan_get_tx_count(),
-                       battery_read_voltage(), countdown, (bool)last_tx_was_sent);
+                       vbat, countdown, (bool)last_tx_was_sent);
         vTaskDelay(pdMS_TO_TICKS(GPS_UPDATE_INTERVAL * 1000));
     }
 }
